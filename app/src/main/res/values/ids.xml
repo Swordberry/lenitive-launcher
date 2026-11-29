@@ -266,6 +266,7 @@
     <item type="id" name="separate_time" />
     <item type="id" name="separator" />
     <item type="id" name="settingsBtn" />
+    <item type="id" name="powerBtn" />
     <item type="id" name="shortcut" />
     <item type="id" name="spacer" />
     <item type="id" name="special_effects_controller_view_tag" />

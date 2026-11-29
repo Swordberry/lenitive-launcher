@@ -307,6 +307,8 @@ public class MainActivity extends Activity {
                 MainActivity.this.m63lambda$onCreate$2$comlocalhomelauncherMainActivity(view);
             }
         });
+        View powerBtn = findViewById(R.id.powerBtn);
+        powerBtn.setOnClickListener(v -> showPowerMenu());
         IntentFilter f = new IntentFilter();
         f.addAction("android.intent.action.PACKAGE_ADDED");
         f.addAction("android.intent.action.PACKAGE_REMOVED");
@@ -2057,6 +2059,63 @@ public class MainActivity extends Activity {
             e.putString("icon_" + key, uri);
         }
         e.apply();
+    }
+
+    private void runPowerCommand(String command, String message) {
+        try {
+            Runtime.getRuntime().exec(new String[]{"su", "-c", command});
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Root access required", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showPowerMenu() {
+        final Dialog dialog = new Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(36, 28, 36, 28);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(-233170406);
+        bg.setCornerRadius(24.0f);
+        bg.setStroke(2, 872415231);
+        root.setBackground(bg);
+
+        TextView title = new TextView(this);
+        title.setText("Power");
+        title.setTextColor(-1);
+        title.setTextSize(22.0f);
+        title.setTypeface(Typeface.create("sans-serif-medium", 0));
+        root.addView(title);
+
+        View line = new View(this);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, 1);
+        llp.bottomMargin = 12;
+        line.setLayoutParams(llp);
+        line.setBackgroundColor(587202559);
+        root.addView(line);
+
+        addMenuOption(root, android.R.drawable.ic_menu_rotate, "Reboot", () -> {
+            dialog.dismiss();
+            runPowerCommand("svc power reboot", "Rebooting Fire Stick");
+        });
+        addMenuOption(root, R.drawable.ic_power, "Power off", () -> {
+            dialog.dismiss();
+            // Turn the TV off first, then the stick, matching the inactivity timer.
+            runPowerCommand("am broadcast -a com.local.viziobridge.POWER_OFF -n com.local.viziobridge/.CommandReceiver; sleep 3; svc power shutdown", "Powering off");
+        });
+        addMenuOption(root, 0, "Cancel", dialog::dismiss);
+
+        dialog.setContentView(root);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(0));
+            WindowManager.LayoutParams wlp = dialog.getWindow().getAttributes();
+            wlp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.32d);
+            dialog.getWindow().setAttributes(wlp);
+        }
+        dialog.show();
+        View first = root.getChildAt(2);
+        if (first != null) first.post(() -> first.requestFocus());
     }
 
     private void addMenuOption(LinearLayout linearLayout, int iconRes, String text, final Runnable action) {
