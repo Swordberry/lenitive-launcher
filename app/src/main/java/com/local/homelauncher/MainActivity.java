@@ -2061,12 +2061,10 @@ public class MainActivity extends Activity {
         e.apply();
     }
 
-    private void runPowerCommand(String command, String message) {
+    private void runPowerCommand(String command) {
         try {
             Runtime.getRuntime().exec(new String[]{"su", "-c", command});
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
-        } catch (Exception e) {
-            Toast.makeText(this, "Root access required", Toast.LENGTH_SHORT).show();
+        } catch (Exception ignored) {
         }
     }
 
@@ -2097,12 +2095,12 @@ public class MainActivity extends Activity {
 
         addMenuOption(root, R.drawable.ic_reboot, "Reboot", () -> {
             dialog.dismiss();
-            runPowerCommand("svc power reboot", "Rebooting Fire Stick");
+            runPowerCommand("svc power reboot");
         });
         addMenuOption(root, R.drawable.ic_power, "Power off", () -> {
             dialog.dismiss();
             // Turn the TV off first, then the stick, matching the inactivity timer.
-            runPowerCommand("am broadcast -a com.local.viziobridge.POWER_OFF -n com.local.viziobridge/.CommandReceiver; sleep 3; svc power shutdown", "Powering off");
+            runPowerCommand("am broadcast -a com.local.viziobridge.POWER_OFF -n com.local.viziobridge/.CommandReceiver; sleep 3; svc power shutdown");
         });
         addMenuOption(root, 0, "Cancel", dialog::dismiss);
 
