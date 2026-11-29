@@ -264,7 +264,7 @@ public class LauncherDreamService extends DreamService {
                 launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(launch);
             } catch (Exception ignored) {}
-        }, 1200L);
+        }, 150L);
     }
 
     @Override public void onDreamingStopped() {
