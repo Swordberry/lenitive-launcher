@@ -285,6 +285,8 @@ public class MainActivity extends Activity {
         this.rows = (LinearLayout) findViewById(R.id.rows);
         this.wallpaper = (ImageView) findViewById(R.id.wallpaper);
         this.videoWallpaper = (VideoView) findViewById(R.id.videoWallpaper);
+        this.videoWallpaper.setFocusable(false);
+        this.videoWallpaper.setFocusableInTouchMode(false);
         this.videoWallpaper.setOnPreparedListener(new MediaPlayer.OnPreparedListener() { // from class: com.local.homelauncher.MainActivity$$ExternalSyntheticLambda20
             @Override // android.media.MediaPlayer.OnPreparedListener
             public final void onPrepared(MediaPlayer mediaPlayer) {
@@ -394,7 +396,9 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && this.rowsLoaded) {
+            focusFirstApp();
             deferFirstAppFocus();
+            deferFirstAppFocusAfterDialog();
         }
     }
 
@@ -409,6 +413,14 @@ public class MainActivity extends Activity {
                 focusFirstApp();
             }
         });
+    }
+
+    private void deferFirstAppFocusAfterDialog() {
+        getWindow().getDecorView().postDelayed(() -> {
+            if (!isFinishing() && !isDestroyed()) {
+                focusFirstApp();
+            }
+        }, 200L);
     }
 
     private boolean consumeHomePress() {
@@ -852,6 +864,7 @@ public class MainActivity extends Activity {
         }
         addAppsRow("Apps", getAllApps());
         if (this.movingKey == null) {
+            focusFirstApp();
             deferFirstAppFocus();
         }
     }
@@ -859,7 +872,12 @@ public class MainActivity extends Activity {
     public void focusFirstApp() {
         View first = findFirstFocusableTile(this.rows);
         if (first != null) {
-            first.requestFocus();
+            View current = getCurrentFocus();
+            if (current != null && current != first) {
+                current.clearFocus();
+            }
+            first.setFocusable(true);
+            first.requestFocusFromTouch();
         }
     }
 
@@ -1689,6 +1707,7 @@ public class MainActivity extends Activity {
             wlp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.32d);
             dialog.getWindow().setAttributes(wlp);
         }
+        dialog.setOnDismissListener(d -> deferFirstAppFocusAfterDialog());
         dialog.show();
         blank.post(() -> blank.requestFocus());
     }
@@ -2128,6 +2147,7 @@ public class MainActivity extends Activity {
             wlp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.32d);
             dialog.getWindow().setAttributes(wlp);
         }
+        dialog.setOnDismissListener(d -> deferFirstAppFocusAfterDialog());
         dialog.show();
         View first = root.getChildAt(2);
         if (first != null) first.post(() -> first.requestFocus());
@@ -2160,7 +2180,7 @@ public class MainActivity extends Activity {
         } else {
             iv.setVisibility(4);
         }
-        iv.setColorFilter(-1118482);
+        iv.setColorFilter(0xCCFFFFFF);
         final TextView tv = new TextView(this);
         tv.setText(text);
         tv.setTextColor(-285212673);

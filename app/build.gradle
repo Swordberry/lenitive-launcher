@@ -6,8 +6,8 @@ android {
         applicationId "com.local.homelauncher"
         minSdk 21
         targetSdk 34
-        versionCode 90
-        versionName "3.6"
+        versionCode 91
+        versionName "3.7"
     }
     buildTypes {
         debug { minifyEnabled false }
