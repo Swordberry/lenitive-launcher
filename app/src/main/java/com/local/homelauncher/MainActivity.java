@@ -44,6 +44,7 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
@@ -108,6 +109,19 @@ public class MainActivity extends Activity {
     private volatile int wallpaperReq = 0;
     private String lastWallpaperKey = null;
     private boolean rowsLoaded = false;
+    private long lastHomeFocusTimestamp = 0L;
+    private final Runnable homeFocusTick = new Runnable() {
+        @Override
+        public void run() {
+            long pressed = homePressTimestamp();
+            long now = System.currentTimeMillis() / 1000;
+            if (pressed > MainActivity.this.lastHomeFocusTimestamp && now - pressed >= 0 && now - pressed <= 3) {
+                MainActivity.this.lastHomeFocusTimestamp = pressed;
+                focusFirstApp();
+            }
+            handler.postDelayed(this, 150L);
+        }
+    };
     private final Runnable clockTick = new Runnable() { // from class: com.local.homelauncher.MainActivity.2
 
         @Override // java.lang.Runnable
@@ -365,6 +379,8 @@ public class MainActivity extends Activity {
                 forceStopBackgroundApps();
             }
         }, 150);
+        this.handler.removeCallbacks(this.homeFocusTick);
+        this.homeFocusTick.run();
         boolean prevent = getSharedPreferences("launcher", 0).getBoolean("prevent_screensaver", false);
         if (prevent) {
             getWindow().addFlags(128);
@@ -423,22 +439,24 @@ public class MainActivity extends Activity {
         }, 200L);
     }
 
-    private boolean consumeHomePress() {
+    private long homePressTimestamp() {
         try {
             File f = new File("/data/local/tmp/home_press_flag");
-            if (!f.exists()) return false;
+            if (!f.exists()) return 0L;
             BufferedReader reader = new BufferedReader(new FileReader(f));
             String line = reader.readLine();
             reader.close();
-            if (line == null) return false;
-            long pressed = Long.parseLong(line.trim());
-            long now = System.currentTimeMillis() / 1000;
-            if (now - pressed >= 0 && now - pressed <= 3) {
-                return true;
-            }
+            return line == null ? 0L : Long.parseLong(line.trim());
         } catch (Exception e) {
+            return 0L;
         }
-        return false;
+    }
+
+    private boolean consumeHomePress() {
+        long pressed = homePressTimestamp();
+        if (pressed == 0L) return false;
+        long now = System.currentTimeMillis() / 1000;
+        return now - pressed >= 0 && now - pressed <= 3;
     }
 
     private void forceStopBackgroundApps() {
@@ -475,6 +493,7 @@ public class MainActivity extends Activity {
     @Override // android.app.Activity
     protected void onPause() {
         super.onPause();
+        this.handler.removeCallbacks(this.homeFocusTick);
         SharedPreferences sync = getSharedPreferences("launcher", 0);
         SharedPreferences.Editor syncEdit = sync.edit();
         if (!sync.getBoolean("screensaver_active", false) && !sync.getBoolean("screensaver_requested", false)) {
@@ -877,7 +896,7 @@ public class MainActivity extends Activity {
                 current.clearFocus();
             }
             first.setFocusable(true);
-            first.requestFocusFromTouch();
+            first.requestFocus();
         }
     }
 
@@ -1250,6 +1269,20 @@ public class MainActivity extends Activity {
         }
     }
 
+    private int layoutTopInHost(View v, View host) {
+        int top = 0;
+        View current = v;
+        while (current != null && current != host) {
+            top += current.getTop();
+            Object parent = current.getParent();
+            if (parent instanceof ScrollView) {
+                top -= ((ScrollView) parent).getScrollY();
+            }
+            current = parent instanceof View ? (View) parent : null;
+        }
+        return top;
+    }
+
     private void updateRowArrows(HorizontalScrollView hs, View left, View right) {
         if (hs.getWidth() <= 0 || hs.getChildCount() == 0 || hs.getParent() == null) return;
         float density = getResources().getDisplayMetrics().density;
@@ -1271,14 +1304,12 @@ public class MainActivity extends Activity {
             for (int i = 0; i < tile.getChildCount(); i++) {
                 View child = tile.getChildAt(i);
                 if (child instanceof FrameLayout) {
-                    int[] loc = new int[2];
-                    child.getLocationOnScreen(loc);
-                    imageCenterY = loc[1] + child.getHeight() / 2;
+                    imageCenterY = layoutTopInHost(child, host) + child.getHeight() / 2;
                     break;
                 }
             }
         }
-        int y = imageCenterY - hostLoc[1] - h / 2;
+        int y = imageCenterY - h / 2;
         int leftX = Math.max(0, (hsLeft - w) / 2);
         int rightX = hsRight + Math.max(0, (host.getWidth() - hsRight - w) / 2);
 
@@ -1312,6 +1343,7 @@ public class MainActivity extends Activity {
         linearLayout.setOrientation(1);
         linearLayout.setPadding(6, 6, 6, 10);
         linearLayout.setFocusable(true);
+        linearLayout.setFocusableInTouchMode(true);
         linearLayout.setClickable(true);
         linearLayout.setOnClickListener(onClick);
         if (onLongClick != null) {
