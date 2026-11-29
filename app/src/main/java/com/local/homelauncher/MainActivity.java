@@ -26,6 +26,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.media.MediaMetadataRetriever;
 import android.media.MediaPlayer;
 import android.media.tv.TvInputInfo;
 import android.media.tv.TvInputManager;
@@ -154,9 +155,132 @@ public class MainActivity extends Activity {
         }
     }
 
+    private File instantWallpaperFile() {
+        return new File(getFilesDir(), "instant_wallpaper.jpg");
+    }
+
+    private Bitmap loadCachedInstantWallpaper() {
+        try {
+            String key = instantWallpaperKey();
+            String cachedKey = getSharedPreferences("launcher", 0).getString("instant_wallpaper_key", "");
+            if (!key.equals(cachedKey)) return null;
+            File f = instantWallpaperFile();
+            return f.exists() ? BitmapFactory.decodeFile(f.getAbsolutePath()) : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String instantWallpaperKey() {
+        Uri u = instantWallpaperUri();
+        return wallpaperKey() + "|" + (u == null ? "" : u.toString());
+    }
+
+    private Bitmap decodeInstantWallpaperBitmap(Uri uri, int targetW, int targetH) {
+        Bitmap bmp = decodeWallpaperBitmap(uri, targetW, targetH);
+        if (bmp != null || uri == null || !isVideoUri(uri)) return bmp;
+        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+        try {
+            retriever.setDataSource(this, uri);
+            Bitmap full = retriever.getFrameAtTime(1000000L, MediaMetadataRetriever.OPTION_CLOSEST);
+            if (full == null) full = retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST);
+            if (full == null) return null;
+            float scale = Math.min(1f, Math.min((float) targetW / full.getWidth(), (float) targetH / full.getHeight()));
+            if (scale >= 1f) return full;
+            Bitmap small = Bitmap.createScaledBitmap(full,
+                    Math.max(1, Math.round(full.getWidth() * scale)),
+                    Math.max(1, Math.round(full.getHeight() * scale)), true);
+            full.recycle();
+            return small;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            try { retriever.release(); } catch (Exception ignored) {}
+        }
+    }
+
+    private Uri instantWallpaperUri() {
+        SharedPreferences p = getSharedPreferences("launcher", 0);
+        String type = null;
+        String uriStr = null;
+        if (this.currentCategoryWallpaper != null) {
+            type = p.getString("cat_wallpaper_type_" + this.currentCategoryWallpaper, null);
+            uriStr = p.getString("cat_wallpaper_uri_" + this.currentCategoryWallpaper, null);
+        }
+        if (type == null) {
+            type = p.getString("wallpaper_type", "image");
+            uriStr = p.getString("wallpaper_uri", null);
+        }
+        if ("slideshow".equals(type)) {
+            String current = p.getString("current_wallpaper_uri", null);
+            if (current == null) {
+                String order = p.getString("slideshow_order", null);
+                if (order != null && order.length() > 0) current = order.split("\n")[0];
+            }
+            return current == null ? null : Uri.parse(current);
+        }
+        return uriStr == null ? null : Uri.parse(uriStr);
+    }
+
+    private void showInstantWallpaper(Bitmap bmp) {
+        if (bmp == null) return;
+        this.videoWallpaper.setVisibility(View.GONE);
+        this.wallpaper.setVisibility(View.VISIBLE);
+        this.wallpaper.setImageBitmap(bmp);
+        try {
+            getWindow().setBackgroundDrawable(new BitmapDrawable(getResources(), bmp));
+        } catch (Exception ignored) {}
+    }
+
+    private void cacheInstantWallpaper(Bitmap bmp, String key) {
+        if (bmp == null) return;
+        try {
+            int maxW = 1280;
+            int maxH = 720;
+            float scale = Math.min(1f, Math.min((float) maxW / bmp.getWidth(), (float) maxH / bmp.getHeight()));
+            Bitmap small = bmp;
+            if (scale < 1f) {
+                small = Bitmap.createScaledBitmap(bmp,
+                        Math.max(1, Math.round(bmp.getWidth() * scale)),
+                        Math.max(1, Math.round(bmp.getHeight() * scale)), true);
+            }
+            FileOutputStream out = new FileOutputStream(instantWallpaperFile());
+            small.compress(Bitmap.CompressFormat.JPEG, 88, out);
+            out.close();
+            if (small != bmp) small.recycle();
+            getSharedPreferences("launcher", 0).edit().putString("instant_wallpaper_key", key == null ? "" : key).apply();
+        } catch (Exception ignored) {}
+    }
+
+    private void clearInstantWallpaper() {
+        try {
+            File f = instantWallpaperFile();
+            if (f.exists()) f.delete();
+        } catch (Exception ignored) {}
+        getSharedPreferences("launcher", 0).edit().remove("instant_wallpaper_key").apply();
+    }
+
     @Override // android.app.Activity
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        SharedPreferences boot = getSharedPreferences("launcher", 0);
+        String lastCategory = boot.getString("last_wallpaper_category", "");
+        if (!TextUtils.isEmpty(lastCategory)) this.currentCategoryWallpaper = lastCategory;
+        Bitmap instant = loadCachedInstantWallpaper();
+        if (instant == null) {
+            Uri u = instantWallpaperUri();
+            if (u != null) {
+                int tw = Math.max(1, getResources().getDisplayMetrics().widthPixels / 2);
+                int th = Math.max(1, getResources().getDisplayMetrics().heightPixels / 2);
+                instant = decodeInstantWallpaperBitmap(u, tw, th);
+                if (instant != null) cacheInstantWallpaper(instant, instantWallpaperKey());
+            }
+        }
+        if (instant != null) {
+            try {
+                getWindow().setBackgroundDrawable(new BitmapDrawable(getResources(), instant));
+            } catch (Exception ignored) {}
+        }
         setContentView(R.layout.activity_main);
         this.rows = (LinearLayout) findViewById(R.id.rows);
         this.wallpaper = (ImageView) findViewById(R.id.wallpaper);
@@ -167,6 +291,7 @@ public class MainActivity extends Activity {
                 MainActivity.lambda$onCreate$0(mediaPlayer);
             }
         });
+        showInstantWallpaper(instant);
         this.clock = (TextView) findViewById(R.id.clock);
         View wifiBtn = findViewById(R.id.wifiBtn);
         wifiBtn.setOnClickListener(new View.OnClickListener() { // from class: com.local.homelauncher.MainActivity$$ExternalSyntheticLambda21
@@ -484,7 +609,12 @@ public class MainActivity extends Activity {
         this.videoWallpaper.setLayoutParams(vlp);
         this.videoWallpaper.setVisibility(8);
         this.wallpaper.setVisibility(0);
-        if (uri == null) { this.wallpaper.setImageDrawable(null); return; }
+        if (uri == null) {
+            clearInstantWallpaper();
+            this.wallpaper.setImageDrawable(null);
+            try { getWindow().setBackgroundDrawable(new ColorDrawable(0xff000000)); } catch (Exception ignored) {}
+            return;
+        }
         final int req = ++wallpaperReq;
         final Uri u = uri;
         final int tw = Math.max(1, getResources().getDisplayMetrics().widthPixels);
@@ -492,7 +622,13 @@ public class MainActivity extends Activity {
         wallpaperExecutor.execute(() -> {
             android.graphics.Bitmap bmp = decodeWallpaperBitmap(u, tw, th);
             if (req != wallpaperReq) { if (bmp != null) bmp.recycle(); return; }
-            handler.post(() -> { if (req == wallpaperReq) wallpaper.setImageBitmap(bmp); else if (bmp != null) bmp.recycle(); });
+            cacheInstantWallpaper(bmp, instantWallpaperKey());
+            handler.post(() -> {
+                if (req == wallpaperReq) {
+                    wallpaper.setImageBitmap(bmp);
+                    try { getWindow().setBackgroundDrawable(new BitmapDrawable(getResources(), bmp)); } catch (Exception ignored) {}
+                } else if (bmp != null) bmp.recycle();
+            });
         });
     }
 
