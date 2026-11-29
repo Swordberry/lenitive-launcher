@@ -379,6 +379,7 @@ public class MainActivity extends Activity {
             m76lambda$showMoveMenu$23$comlocalhomelauncherMainActivity();
             this.rowsLoaded = true;
         }
+        deferFirstAppFocus();
         this.handler.removeCallbacks(this.clockTick);
         this.clockTick.run();
         try {
@@ -387,6 +388,27 @@ public class MainActivity extends Activity {
             }
         } catch (Exception e) {
         }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && this.rowsLoaded) {
+            deferFirstAppFocus();
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        // This activity is the home screen. BACK must not finish/recreate it.
+    }
+
+    private void deferFirstAppFocus() {
+        getWindow().getDecorView().post(() -> {
+            if (!isFinishing() && !isDestroyed()) {
+                focusFirstApp();
+            }
+        });
     }
 
     private boolean consumeHomePress() {
@@ -830,12 +852,7 @@ public class MainActivity extends Activity {
         }
         addAppsRow("Apps", getAllApps());
         if (this.movingKey == null) {
-            this.rows.post(new Runnable() { // from class: com.local.homelauncher.MainActivity$$ExternalSyntheticLambda29
-                @Override // java.lang.Runnable
-                public final void run() {
-                    MainActivity.this.focusFirstApp();
-                }
-            });
+            deferFirstAppFocus();
         }
     }
 
