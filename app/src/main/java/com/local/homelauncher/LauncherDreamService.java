@@ -1,5 +1,6 @@
 package com.local.homelauncher;
 
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.BitmapFactory;
@@ -14,7 +15,9 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.VideoView;
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileReader;
 import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -31,12 +34,14 @@ public class LauncherDreamService extends DreamService {
     private final List<Uri> media = new ArrayList<>();
     private int index = 0;
     private boolean videoMode = false;
+    private boolean returnedToApp = false;
     private final Runnable tick = new Runnable() {
         @Override public void run() { nextItem(); }
     };
 
     @Override public void onAttachedToWindow() {
         super.onAttachedToWindow();
+        returnedToApp = false;
         getSharedPreferences("launcher", 0).edit().putBoolean("screensaver_active", true)
                 .remove("screensaver_was_active").apply();
         setInteractive(false);
@@ -234,11 +239,52 @@ public class LauncherDreamService extends DreamService {
         }
     }
 
+    private void returnToPreviousApp() {
+        if (returnedToApp) return;
+        returnedToApp = true;
+        boolean skip = false;
+        try {
+            File home = new File("/data/local/tmp/home_event_marker");
+            if (home.exists()) {
+                BufferedReader hr = new BufferedReader(new FileReader(home));
+                String homeLine = hr.readLine();
+                hr.close();
+                if (homeLine != null) {
+                    long pressed = Long.parseLong(homeLine.trim());
+                    skip = System.currentTimeMillis() / 1000 - pressed <= 2;
+                }
+            }
+        } catch (Exception ignored) {}
+        final boolean skipForHome = skip;
+        handler.postDelayed(() -> {
+            try {
+                if (skipForHome) return;
+                if (new File("/data/local/tmp/screensaver_shutdown_done").exists()) return;
+                File f = new File("/data/local/tmp/screensaver_return_component");
+                if (!f.exists()) return;
+                BufferedReader reader = new BufferedReader(new FileReader(f));
+                String line = reader.readLine();
+                reader.close();
+                if (line == null) return;
+                String component = line.trim();
+                if (component.isEmpty() || component.startsWith("com.local.homelauncher/")) return;
+                String[] parts = component.split("/", 2);
+                if (parts.length != 2) return;
+                String cls = parts[1].startsWith(".") ? parts[0] + parts[1] : parts[1];
+                Intent launch = new Intent();
+                launch.setClassName(parts[0], cls);
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                startActivity(launch);
+            } catch (Exception ignored) {}
+        }, 300L);
+    }
+
     @Override public void onDreamingStopped() {
         getSharedPreferences("launcher", 0).edit().putBoolean("screensaver_active", false)
                 .putBoolean("screensaver_was_active", true).remove("screensaver_requested").apply();
         handler.removeCallbacks(tick);
         try { vv.stopPlayback(); } catch (Exception ignored) {}
+        returnToPreviousApp();
         super.onDreamingStopped();
     }
     @Override public void onDetachedFromWindow() {
@@ -246,6 +292,7 @@ public class LauncherDreamService extends DreamService {
                 .putBoolean("screensaver_was_active", true).remove("screensaver_requested").apply();
         handler.removeCallbacks(tick);
         try { vv.stopPlayback(); } catch (Exception ignored) {}
+        returnToPreviousApp();
         super.onDetachedFromWindow();
     }
 }
