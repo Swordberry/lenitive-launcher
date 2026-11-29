@@ -2095,7 +2095,7 @@ public class MainActivity extends Activity {
         line.setBackgroundColor(587202559);
         root.addView(line);
 
-        addMenuOption(root, android.R.drawable.ic_menu_rotate, "Reboot", () -> {
+        addMenuOption(root, R.drawable.ic_reboot, "Reboot", () -> {
             dialog.dismiss();
             runPowerCommand("svc power reboot", "Rebooting Fire Stick");
         });
