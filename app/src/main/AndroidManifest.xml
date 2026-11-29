@@ -29,6 +29,7 @@
         <activity android:exported="false" android:name="com.local.homelauncher.SettingsActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <activity android:exported="true" android:name="com.local.homelauncher.TvKeyBridgeActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:launchMode="singleTop" android:excludeFromRecents="true" android:taskAffinity="com.local.homelauncher.tv_bridge"/>
         <activity android:exported="true" android:name="com.local.homelauncher.ScreensaverStartActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:noHistory="true"/>
+        <provider android:authorities="com.amazon.vizzini.locale;com.amazon.vizzini;com.amazon.device.controller.provider" android:exported="true" android:name="com.local.homelauncher.SettingsCompatProvider"/>
         <service android:exported="true" android:label="@string/screensaver_name" android:name="com.local.homelauncher.LauncherDreamService" android:permission="android.permission.BIND_DREAM_SERVICE">
             <intent-filter>
                 <action android:name="android.service.dreams.DreamService"/>

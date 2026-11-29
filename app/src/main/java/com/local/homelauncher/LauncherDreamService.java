@@ -242,23 +242,8 @@ public class LauncherDreamService extends DreamService {
     private void returnToPreviousApp() {
         if (returnedToApp) return;
         returnedToApp = true;
-        boolean skip = false;
-        try {
-            File home = new File("/data/local/tmp/home_event_marker");
-            if (home.exists()) {
-                BufferedReader hr = new BufferedReader(new FileReader(home));
-                String homeLine = hr.readLine();
-                hr.close();
-                if (homeLine != null) {
-                    long pressed = Long.parseLong(homeLine.trim());
-                    skip = System.currentTimeMillis() / 1000 - pressed <= 2;
-                }
-            }
-        } catch (Exception ignored) {}
-        final boolean skipForHome = skip;
         handler.postDelayed(() -> {
             try {
-                if (skipForHome) return;
                 if (new File("/data/local/tmp/screensaver_shutdown_done").exists()) return;
                 File f = new File("/data/local/tmp/screensaver_return_component");
                 if (!f.exists()) return;
@@ -270,13 +255,16 @@ public class LauncherDreamService extends DreamService {
                 if (component.isEmpty() || component.startsWith("com.local.homelauncher/")) return;
                 String[] parts = component.split("/", 2);
                 if (parts.length != 2) return;
-                String cls = parts[1].startsWith(".") ? parts[0] + parts[1] : parts[1];
-                Intent launch = new Intent();
-                launch.setClassName(parts[0], cls);
+                String pkg = parts[0];
+                Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+                if (launch == null) {
+                    String cls = parts[1].startsWith(".") ? pkg + parts[1] : parts[1];
+                    launch = new Intent().setClassName(pkg, cls);
+                }
                 launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(launch);
             } catch (Exception ignored) {}
-        }, 300L);
+        }, 1200L);
     }
 
     @Override public void onDreamingStopped() {

@@ -375,7 +375,7 @@ public class MainActivity extends Activity {
         }
         syncEdit.apply();
         this.handler.postDelayed(() -> {
-            if (consumeHomePress()) {
+            if (!fromScreensaver && consumeHomePress()) {
                 forceStopBackgroundApps();
             }
         }, 150);
@@ -456,7 +456,11 @@ public class MainActivity extends Activity {
         long pressed = homePressTimestamp();
         if (pressed == 0L) return false;
         long now = System.currentTimeMillis() / 1000;
-        return now - pressed >= 0 && now - pressed <= 3;
+        if (now - pressed < 0 || now - pressed > 3) {
+            new File("/data/local/tmp/home_press_flag").delete();
+            return false;
+        }
+        return true;
     }
 
     private void forceStopBackgroundApps() {

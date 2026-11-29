@@ -94,6 +94,12 @@ public class SettingsActivity extends Activity {
         bg.setStroke(2, 872415231);
         this.panel.setBackground(bg);
         addTitle(this.panel, "Launcher settings");
+        addOption(this.panel, R.drawable.ic_piv_settings, "Open system settings", new Runnable() {
+            @Override
+            public void run() {
+                SettingsActivity.this.openSystemSettings();
+            }
+        });
         addOption(this.panel, R.drawable.ic_piv_settings, "Pick wallpaper image", new Runnable() { // from class: com.local.homelauncher.SettingsActivity$$ExternalSyntheticLambda15
             @Override // java.lang.Runnable
             public final void run() {
@@ -187,6 +193,25 @@ public class SettingsActivity extends Activity {
         sv.setClickable(true);
         setContentView(root);
         focusFirst(this.panel);
+    }
+
+    private void openSystemSettings() {
+        Intent[] attempts = {
+                new Intent().setClassName("com.amazon.tv.settings.v2",
+                        "com.amazon.tv.settings.v2.tv.device.DeviceActivity"),
+                new Intent(android.provider.Settings.ACTION_SETTINGS),
+                new Intent("android.settings.WIFI_SETTINGS"),
+                new Intent("android.settings.WIRELESS_SETTINGS")
+        };
+        for (Intent intent : attempts) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+        Toast.makeText(this, "Cannot open system settings", Toast.LENGTH_SHORT).show();
     }
 
     /* renamed from: lambda$buildMainMenu$0$com-local-homelauncher-SettingsActivity */
